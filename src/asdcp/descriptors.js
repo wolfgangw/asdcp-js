@@ -352,9 +352,14 @@ function soundfieldDefinition(name, roles) {
 }
 
 function parseMcaLabels(metadataGraph) {
-  if (!metadataGraph) return { soundfieldGroups: [], audioChannels: [] };
+  if (!metadataGraph) return { soundfieldGroups: [], audioChannels: [], groupOfSoundfieldGroups: null };
+  // Expose every header instance, including unlinked sets. Profile policy belongs
+  // to callers; null distinguishes unavailable evidence from confirmed absence.
+  const groupOfSoundfieldGroups = metadataGraph.objects
+    .filter((object) => object.type === 'GroupOfSoundfieldGroupsLabelSubDescriptor')
+    .map((object) => mcaLabel(object));
   const waveDescriptor = metadataGraph.objects.find((object) => object.keyHex === KEYS.waveAudio);
-  if (!waveDescriptor) return { soundfieldGroups: [], audioChannels: [] };
+  if (!waveDescriptor) return { soundfieldGroups: [], audioChannels: [], groupOfSoundfieldGroups: null };
   const subDescriptors = waveDescriptor.references
     .map((reference) => reference.target)
     .filter(Boolean);
@@ -371,7 +376,7 @@ function parseMcaLabels(metadataGraph) {
         soundfieldGroupLinkId: propertyValue(object, 'AudioChannelLabelSubDescriptor_SoundfieldGroupLinkID')
       };
     });
-  return { soundfieldGroups, audioChannels };
+  return { soundfieldGroups, audioChannels, groupOfSoundfieldGroups };
 }
 
 function mcaLabel(object) {

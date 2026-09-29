@@ -69,6 +69,11 @@ test('PCM descriptor resolves MCA dictionary labels to individual channel roles'
     { channelId: 2, role: 'HI', symbol: 'chHI', programme: false, language: null }
   ]);
   assert.equal(descriptor.mcaLabels.soundfieldGroups[0].name, '5.1');
+  assert.deepEqual(descriptor.mcaLabels.groupOfSoundfieldGroups, []);
+  assert.equal(parsePcmDescriptor(header).mcaLabels.groupOfSoundfieldGroups, null);
+  const graph = buildMetadataGraph(header);
+  graph.objects.push({ type: 'GroupOfSoundfieldGroupsLabelSubDescriptor', properties: [] });
+  assert.equal(parsePcmDescriptor(header, { metadataGraph: graph }).mcaLabels.groupOfSoundfieldGroups.length, 1);
   assert.deepEqual(descriptor.issues, []);
 });
 
