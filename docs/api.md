@@ -329,6 +329,14 @@ interface MetadataReference {
 
 Timed-text resources have `{ resourceId, mediaType, essenceStreamId }`.
 
+Absent PCM `ChannelAssignment` stays absent, including for SMPTE MXF.
+Unlabelled PCM has `channelLayout.resolved: false`,
+generic `CH01` etc. identities, and no established programme roles. In particular,
+eight channels do not establish either 5.1 plus HI/VIN or 7.1. Explicit static
+assignments and MCA labels are still interpreted independently of this default.
+Applying ST 429-2 defaults or any operational routing interpretation belongs
+to the calling application, never this access library.
+
 PCM MCA channel entries expose their dictionary-derived `role`, stored symbol
 and name, one-based `channelId`, group linkage, language, and whether the
 channel belongs to the programme soundfield. The ST 430-12 FSK synchronization

@@ -221,17 +221,8 @@ function resolvePcmChannelMetadata({ channelCount, channelAssignmentUl, metadata
     };
   }
 
-  if (channelAssignmentUl === null) {
-    const defaultLayout = STATIC_CHANNEL_LAYOUTS.get(mdd('DCAudioChannelCfg_1_5p1').ulHex);
-    return {
-      audioChannels: Array.from({ length: channelCount }, (_, index) => (
-        normalizedChannel(index, defaultLayout.roles[index] ?? null, 'st429-2-default')
-      )),
-      channelLayout: { source: 'st429-2-default', name: defaultLayout.name, resolved: true },
-      mcaLabels,
-      issues
-    };
-  }
+  // Absent metadata stays absent. Specification defaults and operational
+  // routing assumptions belong to the calling application's policy layer.
 
   if (channelAssignmentUl === WILD_TRACK_FORMAT_UL) {
     return {

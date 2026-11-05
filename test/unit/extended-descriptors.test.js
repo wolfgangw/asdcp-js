@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  parseEssenceDescriptor,
   parseAtmosDescriptor,
   parseGenericDataDescriptor,
   parseIabDescriptor,
@@ -13,6 +14,30 @@ import {
 } from '../../src/asdcp/descriptors.js';
 import { mdd } from '../../src/mxf/dictionary.js';
 import { buildMetadataGraph } from '../../src/mxf/metadata-graph.js';
+
+test('absent PCM ChannelAssignment remains unresolved regardless of caller format context', () => {
+  const header = metadata([set('WaveAudioDescriptor', {
+    FileDescriptor_SampleRate: rational(24, 1),
+    GenericSoundEssenceDescriptor_AudioSamplingRate: rational(48_000, 1),
+    GenericSoundEssenceDescriptor_ChannelCount: u32(8),
+    GenericSoundEssenceDescriptor_QuantizationBits: u32(24),
+    WaveAudioDescriptor_BlockAlign: u16(24),
+    WaveAudioDescriptor_AvgBps: u32(1_152_000),
+    FileDescriptor_ContainerDuration: i64(240n),
+    FileDescriptor_EssenceContainer: ul(0x01)
+  })]);
+  for (const labelSetType of ['SMPTE', 'MXF Interop', 'Unknown', undefined]) {
+    for (const descriptor of [parsePcmDescriptor(header, { labelSetType }),
+      parseEssenceDescriptor(header, 'pcm', { labelSetType })]) {
+      assert.equal(descriptor.channelAssignmentUl, null);
+      assert.equal(descriptor.channelCount, 8);
+      assert.deepEqual(descriptor.channelLayout, { source: 'unknown', name: null, resolved: false });
+      assert.ok(descriptor.audioChannels.every(channel => channel.role === null && !channel.programme));
+      assert.deepEqual(descriptor.audioChannels.map(channel => channel.symbol),
+        ['CH01', 'CH02', 'CH03', 'CH04', 'CH05', 'CH06', 'CH07', 'CH08']);
+    }
+  }
+});
 
 test('PCM descriptor resolves MCA dictionary labels to individual channel roles', () => {
   const waveId = uuid(1);
