@@ -8,6 +8,7 @@ import { parseLocalSet } from './local-set.js';
 
 const INDEX_TABLE_SEGMENT_KEY = mdd('IndexTableSegment').ulHex;
 const KLV_FILL_KEY = mdd('KLVFill').ulHex;
+const MAX_COALESCED_FOOTER_INDEX_BYTES = 64n * 1024n * 1024n;
 const TAGS = {
   instanceUid: mdd('InterchangeObject_InstanceUID').tag,
   editRate: mdd('IndexTableSegmentBase_IndexEditRate').tag,
@@ -35,13 +36,28 @@ export async function readFooterIndex(source, footerPartition, { signal } = {}) 
     throw new TypeError('footerPartition must be returned by readPartitionPack');
   }
   const offset = footerPartition.klv.endOffset;
-  const endOffset = offset + footerPartition.indexByteCount;
+  const length = footerPartition.indexByteCount;
+  const endOffset = offset + length;
+  let indexSource = source;
+  if (length > 0n && length <= MAX_COALESCED_FOOTER_INDEX_BYTES && endOffset <= source.size) {
+    const bytes = await source.read(offset, length, { signal });
+    indexSource = {
+      name: source.name ?? 'MXF footer index',
+      size: source.size,
+      async read(readOffset, readLength, options) {
+        const start = Number(readOffset - offset);
+        const end = start + Number(readLength);
+        if (start >= 0 && end <= bytes.byteLength) return bytes.subarray(start, end);
+        return source.read(readOffset, readLength, options);
+      }
+    };
+  }
   const segments = [];
   const issues = [];
   let packetOffset = offset;
 
   while (packetOffset < endOffset) {
-    const klv = await readKlvHeader(source, packetOffset, { signal });
+    const klv = await readKlvHeader(indexSource, packetOffset, { signal });
     if (klv.endOffset > endOffset) {
       throw new IndexTableError('Footer index KLV exceeds declared IndexByteCount', {
         packetOffset,
@@ -59,7 +75,7 @@ export async function readFooterIndex(source, footerPartition, { signal } = {}) 
         keyHex: klv.keyHex
       });
     }
-    const value = await readKlvValue(source, klv, { signal });
+    const value = await readKlvValue(indexSource, klv, { signal });
     const segment = parseIndexTableSegmentValue(value, { klv, offset: packetOffset });
     const segmentIndex = segments.length;
     segments.push(segment);
